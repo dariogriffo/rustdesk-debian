@@ -19,9 +19,10 @@ Description: Open source remote desktop client
  TeamViewer and AnyDesk. It works out of the box with RustDesk's public
  ID and relay servers, or with your own self-hosted rustdesk-server.
  .
- The command is rustdesk. Like upstream's own package, installing it
- enables and starts the rustdesk systemd service, which runs as root so
- the machine can be reached unattended; turn it off with
- `systemctl disable --now rustdesk`. X11 sessions are fully supported;
+ The command is rustdesk. Incoming connections work while the app is
+ open, each one accepted by the user. Unlike upstream's own package, the
+ rustdesk systemd service, which runs as root so the machine can be
+ reached unattended, is installed but not enabled; turn it on with
+ `systemctl enable --now rustdesk`. X11 sessions are fully supported;
  Wayland works through the screen-sharing portal, with unattended access
  still experimental. Updates come through apt.

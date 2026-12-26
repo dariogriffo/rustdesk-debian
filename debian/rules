@@ -40,13 +40,20 @@ override_dh_auto_install:
 	cp -a "$(RUSTDESK_RELEASE)/usr/." debian/rustdesk/usr/
 	ln -sf /usr/share/rustdesk/rustdesk debian/rustdesk/usr/bin/rustdesk
 	# Upstream's unit, with the absolute pkill path its postinst seds in.
-	# dh_installsystemd installs, enables and starts it (debian/rustdesk.service).
+	# dh_installsystemd installs it (debian/rustdesk.service), not enabled or
+	# started on a new install: see override_dh_installsystemd.
 	sed 's|^ExecStop=pkill |ExecStop=/usr/bin/pkill |' \
 		"$(RUSTDESK_RELEASE)/usr/share/rustdesk/files/systemd/rustdesk.service" > debian/rustdesk.service
 	grep -q '^ExecStart=/usr/bin/rustdesk --service$$' debian/rustdesk.service
 	! grep -q '^ExecStop=pkill' debian/rustdesk.service
 
 override_dh_auto_test:
+
+# The root service is for unattended access: the admin opts in with
+# `systemctl enable --now rustdesk`. Upgrades keep an enabled service
+# enabled and restart it (deb-systemd-invoke skips disabled, stopped units).
+override_dh_installsystemd:
+	dh_installsystemd --no-enable
 
 override_dh_auto_clean:
 	rm -rf rustdesk-*-x86_64 rustdesk-*-aarch64 rustdesk-*-riscv64 rustdesk-*.deb debian/rustdesk.service || true

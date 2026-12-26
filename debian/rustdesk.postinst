@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+
+# The service is installed but not enabled or started on a new install
+# (dh_installsystemd --no-enable, see debian/rules); upgrades keep the
+# admin's choice. Installed over upstream's own .deb: its prerm disables and
+# stops the service during the upgrade, so the state it had can't be read.
+# Upstream enables it on every install and upgrade: keep it enabled. This
+# package always records the unit in deb-systemd-helper's state, so
+# "upgrade with no state" means upstream's.
+if [ "$1" = "configure" ] && [ -n "$2" ] && ! deb-systemd-helper debian-installed 'rustdesk.service'; then
+	deb-systemd-helper enable 'rustdesk.service' >/dev/null || true
+fi
+
+#DEBHELPER#
+
+exit 0

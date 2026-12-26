@@ -51,22 +51,31 @@ PipeWire plugin), and declared so they resolve on every supported suite.
 
 ## The rustdesk service (read this)
 
-Like upstream's own package, **installing it enables and starts the
-`rustdesk` systemd service**. It runs `rustdesk --service` **as root**, starts
-RustDesk's background server in each graphical session and lets the machine
-be reached without anyone at the keyboard (unattended access, once you set a
-permanent password). Upgrading restarts it.
+The package installs the `rustdesk` systemd service but, **unlike upstream's
+own package, does not enable or start it**. Without it RustDesk works for
+attended sessions: while the app is open it shows your ID and password, and
+you accept each incoming connection on screen. You can also connect to other
+machines as usual.
 
-To turn it off and keep it off:
+The service runs `rustdesk --service` **as root**, starts RustDesk's
+background server in each graphical session, including the login screen, and
+lets the machine be reached without anyone at the keyboard (unattended
+access, once you set a permanent password). To turn it on, once:
 
 ```sh
-sudo systemctl disable --now rustdesk
+sudo systemctl enable --now rustdesk
 ```
 
-That choice is kept across upgrades (upstream's own package re-enables it on
-every upgrade; this one doesn't). You can still use RustDesk to connect to
-other machines, and to accept incoming connections while the app is open.
-In containers and chroots without systemd nothing is started.
+and `sudo systemctl disable --now rustdesk` turns it off again. Upgrades keep
+your choice: an enabled service stays enabled and is restarted, a disabled
+one stays off.
+
+Installing this package over upstream's own `.deb` keeps the service
+enabled: upstream's package enables it on every install and upgrade, and its
+removal script disables it during the switch before this package can see
+whether you had turned it off, so it is put back as upstream left it rather
+than silently cutting off a machine that may be reached remotely. Run the
+`disable` command above if you don't want it.
 
 Removing the package stops the service. Purging it also deletes the service's
 configuration in `/root/.config/rustdesk` (its ID, keys, permanent password

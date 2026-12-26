@@ -2,24 +2,46 @@
 set -e
 
 # Upstream's postinst links /usr/bin/rustdesk and copies the unit into
-# /usr/lib/systemd/system at install time; this package ships both as files.
-# It then enables and starts rustdesk.service, which runs `rustdesk --service`
-# as root (unattended access). Same here, done the way debhelper's
-# dh_installsystemd does it: an admin's `systemctl disable rustdesk` is kept
-# across upgrades, and nothing is started where systemd isn't running
-# (containers, chroots) or where policy-rc.d forbids it.
-if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-deconfigure" ] || [ "$1" = "abort-remove" ] ; then
-	# was-enabled defaults to true, so new installations run enable.
-	if deb-systemd-helper --quiet was-enabled 'rustdesk.service'; then
-		# Enables the unit on first installation, creates new
-		# symlinks on upgrades if the unit file has changed.
-		deb-systemd-helper enable 'rustdesk.service' >/dev/null || true
-	else
-		# Update the statefile to add new symlinks (if any), which need to be
-		# cleaned up on purge. Also remove old symlinks.
-		deb-systemd-helper update-state 'rustdesk.service' >/dev/null || true
-	fi
+# /usr/lib/systemd/system at install time, then enables and starts
+# rustdesk.service. This package ships the link and the unit as files and,
+# unlike upstream, does NOT enable or start the service on a new install:
+# `rustdesk --service` runs as root for unattended access, so the admin
+# opts in with `sudo systemctl enable --now rustdesk`. Attended sessions
+# need no service: the app, while open, runs its own server in the user's
+# session and asks the user to accept each incoming connection.
+#
+# Upgrades keep the admin's choice: an enabled service stays enabled and is
+# restarted, a disabled one stays disabled (debhelper's dh_installsystemd
+# --no-enable snippets below, verbatim).
+#
+# Installed over upstream's own .deb: its prerm disables and stops the
+# service during the upgrade, before any script of ours runs, so the state
+# it had can't be read. Upstream's package enables the service on every
+# install and upgrade, so keep it enabled rather than silently turn off
+# something already in use. This package always records the unit in
+# deb-systemd-helper's state, so "upgrade with no state" means upstream's.
+if [ "$1" = "configure" ] && [ -n "$2" ] && ! deb-systemd-helper debian-installed 'rustdesk.service'; then
+	deb-systemd-helper enable 'rustdesk.service' >/dev/null || true
 fi
+
+# Automatically added by dh_installsystemd/13.11.4
+if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-deconfigure" ] || [ "$1" = "abort-remove" ] ; then
+	if deb-systemd-helper debian-installed 'rustdesk.service'; then
+		# The following line should be removed in trixie or trixie+1
+		deb-systemd-helper unmask 'rustdesk.service' >/dev/null || true
+
+		if deb-systemd-helper --quiet was-enabled 'rustdesk.service'; then
+			# Create new symlinks, if any.
+			deb-systemd-helper enable 'rustdesk.service' >/dev/null || true
+		fi
+	fi
+
+	# Update the statefile to add new symlinks (if any), which need to be cleaned
+	# up on purge. Also remove old symlinks.
+	deb-systemd-helper update-state 'rustdesk.service' >/dev/null || true
+fi
+# End automatically added section
+# Automatically added by dh_installsystemd/13.11.4
 if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-deconfigure" ] || [ "$1" = "abort-remove" ] ; then
 	if [ -d /run/systemd/system ]; then
 		systemctl --system daemon-reload >/dev/null || true
@@ -28,8 +50,11 @@ if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-decon
 		else
 			_dh_action=start
 		fi
+		# deb-systemd-invoke starts nothing that is disabled and not
+		# running, so a new install stays stopped
 		deb-systemd-invoke $_dh_action 'rustdesk.service' >/dev/null || true
 	fi
 fi
+# End automatically added section
 
 exit 0
