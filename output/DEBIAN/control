@@ -1,0 +1,24 @@
+Source: rustdesk
+Section: net
+Priority: optional
+Maintainer: Dario Griffo <dariogriffo@gmail.com>
+Homepage: https://rustdesk.com
+Package: rustdesk
+Version: rustdesk_VERSION-BUILD_VERSION~griffo
+Architecture: SUPPORTED_ARCHITECTURES
+Depends: RUSTDESK_DEPENDS
+Recommends: libayatana-appindicator3-1 | libappindicator3-1, libegl1, libgles2, x11-xserver-utils, xdg-utils
+Conflicts: rustdesk-unattended-wayland
+Replaces: rustdesk-unattended-wayland
+Description: Open source remote desktop client
+ RustDesk lets you control another computer or be controlled, with file
+ transfer, clipboard sharing, audio and chat, as an alternative to
+ TeamViewer and AnyDesk. It works out of the box with RustDesk's public
+ ID and relay servers, or with your own self-hosted rustdesk-server.
+ .
+ The command is rustdesk. Like upstream's own package, installing it
+ enables and starts the rustdesk systemd service, which runs as root so
+ the machine can be reached unattended; turn it off with
+ `systemctl disable --now rustdesk`. X11 sessions are fully supported;
+ Wayland works through the screen-sharing portal, with unattended access
+ still experimental. Updates come through apt.

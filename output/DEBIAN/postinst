@@ -1,0 +1,35 @@
+#!/bin/sh
+set -e
+
+# Upstream's postinst links /usr/bin/rustdesk and copies the unit into
+# /usr/lib/systemd/system at install time; this package ships both as files.
+# It then enables and starts rustdesk.service, which runs `rustdesk --service`
+# as root (unattended access). Same here, done the way debhelper's
+# dh_installsystemd does it: an admin's `systemctl disable rustdesk` is kept
+# across upgrades, and nothing is started where systemd isn't running
+# (containers, chroots) or where policy-rc.d forbids it.
+if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-deconfigure" ] || [ "$1" = "abort-remove" ] ; then
+	# was-enabled defaults to true, so new installations run enable.
+	if deb-systemd-helper --quiet was-enabled 'rustdesk.service'; then
+		# Enables the unit on first installation, creates new
+		# symlinks on upgrades if the unit file has changed.
+		deb-systemd-helper enable 'rustdesk.service' >/dev/null || true
+	else
+		# Update the statefile to add new symlinks (if any), which need to be
+		# cleaned up on purge. Also remove old symlinks.
+		deb-systemd-helper update-state 'rustdesk.service' >/dev/null || true
+	fi
+fi
+if [ "$1" = "configure" ] || [ "$1" = "abort-upgrade" ] || [ "$1" = "abort-deconfigure" ] || [ "$1" = "abort-remove" ] ; then
+	if [ -d /run/systemd/system ]; then
+		systemctl --system daemon-reload >/dev/null || true
+		if [ -n "$2" ]; then
+			_dh_action=restart
+		else
+			_dh_action=start
+		fi
+		deb-systemd-invoke $_dh_action 'rustdesk.service' >/dev/null || true
+	fi
+fi
+
+exit 0

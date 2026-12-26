@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+#DEBHELPER#
+
+if [ "$1" = "purge" ]; then
+	# As upstream's postrm: the root service's configuration (its ID, keys,
+	# permanent password and server settings). Users' own ~/.config/rustdesk
+	# is left alone.
+	rm -rf /root/.config/rustdesk
+fi
+
+exit 0

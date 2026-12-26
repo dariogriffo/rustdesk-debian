@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+# Stop the service on removal, as debhelper's dh_installsystemd does
+# (upstream's prerm also stops it, and on upgrades too; here an upgrade
+# restarts it from postinst instead)
+if [ -z "${DPKG_ROOT:-}" ] && [ "$1" = remove ] && [ -d /run/systemd/system ] ; then
+	deb-systemd-invoke stop 'rustdesk.service' >/dev/null || true
+fi
+
+exit 0

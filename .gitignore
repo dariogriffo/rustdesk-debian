@@ -1,0 +1,20 @@
+# .deb Packages
+*.deb
+
+# Source packages
+*.dsc
+*.orig.tar.gz
+*.debian.tar.xz
+
+# Downloaded / extracted upstream release artifacts
+rustdesk-*-x86_64/
+rustdesk-*-aarch64/
+rustdesk-*-riscv64/
+rustdesk-*/
+/src-*/
+/usr/
+/DEBIAN/
+/t/
+
+.idea/*
+.DS_Store

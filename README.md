@@ -1,0 +1,184 @@
+![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/dariogriffo/rustdesk-debian/total)
+![GitHub Downloads (all assets, latest release)](https://img.shields.io/github/downloads/dariogriffo/rustdesk-debian/latest/total)
+![GitHub Release](https://img.shields.io/github/v/release/dariogriffo/rustdesk-debian)
+![GitHub Release Date](https://img.shields.io/github/release-date/dariogriffo/rustdesk-debian)
+
+<h1>
+   <p align="center">
+     <a href="https://rustdesk.com"><img src="https://github.com/dariogriffo/rustdesk-debian/blob/main/rustdesk-logo.svg" alt="RustDesk Logo" width="128" style="margin-right: 20px"></a>
+     <a href="https://www.debian.org/"><img src="https://github.com/dariogriffo/rustdesk-debian/blob/main/debian-logo.png" alt="Debian Logo" width="104" style="margin-left: 20px"></a>
+     <br>RustDesk for Debian
+   </p>
+</h1>
+<p align="center">
+ An open-source remote desktop application designed for self-hosting, as an alternative to TeamViewer.
+</p>
+
+# RustDesk for Debian
+
+This repository contains build scripts to produce the _unofficial_ Debian and
+Ubuntu packages (.deb) for [RustDesk](https://github.com/rustdesk/rustdesk/)
+hosted at [deb.griffo.io](https://deb.griffo.io)
+
+This is the RustDesk **client** (the desktop app). The self-hosted ID/relay
+server, [rustdesk-server](https://github.com/rustdesk/rustdesk-server), is a
+separate project and is not packaged here.
+
+The package and the command are both called `rustdesk`. Launch it from the
+application menu, or run `rustdesk`.
+
+Currently supported distros are:
+- Debian Bookworm (v12), Trixie (v13), Forky (v14), Sid
+- Ubuntu Jammy (22.04), Noble (24.04), Questing (25.10), Resolute (26.04), Stonking (26.10)
+
+Supported architectures:
+- amd64 (x86_64) - All distributions
+- arm64 (aarch64) - All distributions
+- riscv64 - Trixie, Noble, Questing and Resolute
+
+Upstream builds its riscv64 release on Ubuntu 24.04 (glibc 2.38, GCC 13) and
+links it against the system's libsodium 23, so it does not run on Bookworm or
+Jammy (too old) nor on Forky, Sid or Stonking (they have moved to libsodium 26).
+Upstream's only armv7 package is the legacy Sciter UI, which bundles the proprietary Sciter library, so there is no
+armhf package; there are no i386 or armel builds upstream either.
+
+## What the package contains
+
+One package per architecture is built and shared by every suite
+(`rustdesk_<version>-<build>~griffo_<arch>.deb`). It repackages upstream's
+own Flutter `.deb` and keeps its package name and file layout, so it upgrades
+an existing install of upstream's `.deb` in place (`<ver>-1~griffo` sorts
+above upstream's `<ver>`):
+
+- `/usr/share/rustdesk`: the app, its Flutter libraries and assets
+- `/usr/lib/rustdesk/libdrmtap.so.0`: the DRM screen-capture library
+- `/usr/bin/rustdesk`: symlink to `/usr/share/rustdesk/rustdesk`
+- `/usr/share/applications/rustdesk.desktop` and `rustdesk-link.desktop`
+  (the `rustdesk://` link handler), icons in `hicolor`
+- `/usr/lib/systemd/system/rustdesk.service`
+
+Upstream's postinst creates the `/usr/bin` link and copies the unit at install
+time; here they are package files with the same paths and contents (the unit
+gets the absolute `/usr/bin/pkill` path, as upstream's postinst does).
+
+The dependencies were measured on upstream's binaries, including the libraries
+RustDesk loads at runtime (libxdo, VA-API, PulseAudio, GStreamer and its
+PipeWire plugin), and declared so they resolve on every supported suite.
+
+## The rustdesk service (read this)
+
+Like upstream's own package, **installing it enables and starts the
+`rustdesk` systemd service**. It runs `rustdesk --service` **as root**, starts
+RustDesk's background server in each graphical session and lets the machine
+be reached without anyone at the keyboard (unattended access, once you set a
+permanent password). Upgrading restarts it.
+
+To turn it off and keep it off:
+
+```sh
+sudo systemctl disable --now rustdesk
+```
+
+That choice is kept across upgrades (upstream's own package re-enables it on
+every upgrade; this one doesn't). You can still use RustDesk to connect to
+other machines, and to accept incoming connections while the app is open.
+In containers and chroots without systemd nothing is started.
+
+Removing the package stops the service. Purging it also deletes the service's
+configuration in `/root/.config/rustdesk` (its ID, keys, permanent password
+and server settings), as upstream's package does. Each user's own
+`~/.config/rustdesk` is left alone.
+
+## Network and servers
+
+Out of the box RustDesk uses RustDesk's **public ID/rendezvous and relay
+servers** (`rs-ny.rustdesk.com`) to find peers and, when a direct
+connection fails, to relay the encrypted session. To use your own
+[self-hosted server](https://rustdesk.com/docs/en/self-host/), open
+**Settings → Network → ID/Relay server** and enter your ID server, relay
+server and the server's public key (`id_ed25519.pub`).
+
+On startup the app asks `api.rustdesk.com` whether a newer version exists
+(sending its version, OS, architecture and a device fingerprint). On Linux it
+only shows a *Download* card linking to rustdesk.com; it never downloads or
+installs anything itself. Updates come through apt; you can switch the check
+off in **Settings → General → Check for software update on startup**.
+
+## X11 and Wayland
+
+X11 sessions are fully supported, including unattended access and the login
+screen. On Wayland, RustDesk captures the screen through the desktop's
+screen-sharing portal (xdg-desktop-portal and PipeWire), which upstream
+still calls experimental: each incoming session has to be accepted on the
+remote screen. For unattended access on Wayland, and to reach a Wayland login
+screen, RustDesk 1.5 offers an optional *DRM screen capture* mode (the app
+shows an *Enable* card when it applies); otherwise use an X11 session. See
+upstream's [Linux notes](https://rustdesk.com/docs/en/client/linux/).
+
+This is an unofficial community project to provide a package that's easy to
+install on Debian. If you're looking for the RustDesk source code, see
+[RustDesk](https://github.com/rustdesk/rustdesk/).
+
+## Install/Update
+
+📖 **Step-by-step install guide:** [Debian](https://deb.griffo.io/install-latest-rustdesk-in-debian.html) · [Ubuntu](https://deb.griffo.io/install-latest-rustdesk-in-ubuntu.html)
+
+### The Debian way
+
+> ⚠️ **apt access requires a yearly subscription**
+> ([deb.griffo.io](https://deb.griffo.io)). To use this tool for free, download
+> the .deb from the [Releases](https://github.com/dariogriffo/rustdesk-debian/releases) page
+> and install it manually (see below).
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://deb.griffo.io/EA0F721D231FDD3A0A17B9AC7808B4DD62C41256.asc | sudo gpg --dearmor --yes -o /etc/apt/keyrings/deb.griffo.io.gpg
+echo "deb [signed-by=/etc/apt/keyrings/deb.griffo.io.gpg] https://deb.griffo.io/apt $(lsb_release -sc 2>/dev/null) main" | sudo tee /etc/apt/sources.list.d/deb.griffo.io.list
+sudo apt update
+sudo apt install -y rustdesk
+```
+
+### Manual Installation
+
+1. Download the .deb package for your architecture from
+   the [Releases](https://github.com/dariogriffo/rustdesk-debian/releases) page.
+2. Install it with apt, so the dependencies are pulled in.
+
+```sh
+sudo apt install ./<filename>.deb
+```
+## Updating
+
+To update to a new version, just follow any of the installation methods above. There's no need to uninstall the old version; it will be updated correctly.
+
+## Source
+
+RustDesk is licensed under the AGPL-3.0. Each release here carries the
+complete source as `rustdesk_<version>.orig.tar.gz`: upstream's tree at the
+release tag, plus the `hbb_common` submodule and the pinned `libdrmtap`
+commit its release build uses. `debian/copyright` lists the bundled
+third-party code.
+
+## Building
+
+### Build for single architecture
+```sh
+./build.sh <rustdesk_version> <build_version> <architecture>
+# Example: ./build.sh 1.5.5 1 arm64
+```
+
+### Build for all architectures
+```sh
+./build.sh <rustdesk_version> <build_version> all
+# Example: ./build.sh 1.5.5 1 all
+```
+
+## Roadmap
+
+- [x] Produce a .deb package on GitHub Releases
+- [x] Set up a debian mirror for easier updates
+- [x] Multi-architecture support (amd64, arm64, riscv64)
+
+## Disclaimer
+
+- This repo is not open for issues related to RustDesk. This repo is only for _unofficial_ Debian packaging.

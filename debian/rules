@@ -1,0 +1,66 @@
+#!/usr/bin/make -f
+DEB_HOST_ARCH ?= $(shell dpkg-architecture -qDEB_HOST_ARCH)
+RUSTDESK_VERSION := $(shell dpkg-parsechangelog -S Version | sed 's/[-~].*//')
+
+# Upstream's asset names and the glibc / libstdc++ floor of its binaries
+# (see build_debian.sh): riscv64 is built on Ubuntu 24.04 and links opus,
+# libyuv and libsodium dynamically
+ifeq ($(DEB_HOST_ARCH),riscv64)
+UPSTREAM_ARCH := riscv64
+RUSTDESK_DEPENDS := libc6 (>= 2.38), libstdc++6 (>= 13), libharfbuzz0b, libopus0, libyuv0, libsodium23
+else ifeq ($(DEB_HOST_ARCH),arm64)
+UPSTREAM_ARCH := aarch64
+RUSTDESK_DEPENDS := libc6 (>= 2.34), libstdc++6 (>= 5.2)
+else
+UPSTREAM_ARCH := x86_64
+RUSTDESK_DEPENDS := libc6 (>= 2.34), libstdc++6 (>= 5.2)
+endif
+RUSTDESK_RELEASE := rustdesk-$(RUSTDESK_VERSION)-$(UPSTREAM_ARCH)
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+
+override_dh_auto_build:
+	@case "$(DEB_HOST_ARCH)" in \
+		amd64|arm64|riscv64) ;; \
+		*) echo "Unsupported architecture: $(DEB_HOST_ARCH)"; exit 1 ;; \
+	esac
+	wget -q "https://github.com/rustdesk/rustdesk/releases/download/$(RUSTDESK_VERSION)/$(RUSTDESK_RELEASE).deb"
+	[ "$$(dpkg-deb -f "$(RUSTDESK_RELEASE).deb" Package)" = rustdesk ]
+	dpkg-deb -x "$(RUSTDESK_RELEASE).deb" "$(RUSTDESK_RELEASE)"
+	rm -f "$(RUSTDESK_RELEASE).deb"
+	[ -f "$(RUSTDESK_RELEASE)/usr/share/rustdesk/rustdesk" ] || { echo "Unexpected package layout: usr/share/rustdesk/rustdesk not found"; exit 1; }
+	[ -f "$(RUSTDESK_RELEASE)/usr/share/rustdesk/files/systemd/rustdesk.service" ] || { echo "Unexpected package layout: rustdesk.service not found"; exit 1; }
+	[ ! -e "$(RUSTDESK_RELEASE)/usr/share/rustdesk/libsciter-gtk.so" ] || { echo "Refusing to package the proprietary Sciter library"; exit 1; }
+
+override_dh_auto_install:
+	install -d -m 755 debian/rustdesk/usr/bin
+	cp -a "$(RUSTDESK_RELEASE)/usr/." debian/rustdesk/usr/
+	ln -sf /usr/share/rustdesk/rustdesk debian/rustdesk/usr/bin/rustdesk
+	# Upstream's unit, with the absolute pkill path its postinst seds in.
+	# dh_installsystemd installs, enables and starts it (debian/rustdesk.service).
+	sed 's|^ExecStop=pkill |ExecStop=/usr/bin/pkill |' \
+		"$(RUSTDESK_RELEASE)/usr/share/rustdesk/files/systemd/rustdesk.service" > debian/rustdesk.service
+	grep -q '^ExecStart=/usr/bin/rustdesk --service$$' debian/rustdesk.service
+	! grep -q '^ExecStop=pkill' debian/rustdesk.service
+
+override_dh_auto_test:
+
+override_dh_auto_clean:
+	rm -rf rustdesk-*-x86_64 rustdesk-*-aarch64 rustdesk-*-riscv64 rustdesk-*.deb debian/rustdesk.service || true
+
+override_dh_gencontrol:
+	dh_gencontrol -- -Vrustdesk:Depends="$(RUSTDESK_DEPENDS)"
+
+# Prebuilt upstream binaries: keep them as shipped. The libraries in
+# usr/share/rustdesk/lib and usr/lib/rustdesk are private, so no
+# shlibs/symbols for them; Depends is measured and written out in debian/control.
+override_dh_strip:
+
+override_dh_dwz:
+
+override_dh_shlibdeps:
+
+override_dh_makeshlibs:
